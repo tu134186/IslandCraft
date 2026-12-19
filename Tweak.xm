@@ -69,32 +69,32 @@ static void ic_load(void) {
 #define IF(k,var) if ((v=p[@k])) var=[v floatValue]
 #define II(k,var) if ((v=p[@k])) var=[v integerValue]
 #define IS(k,var) if ((v=p[@k]) && [v isKindOfClass:[NSString class]]) var=v
-    IB(@"enabled", ic_enabled);
-    IB(@"smallIslandEnabled", ic_smallIsland);
-    IB(@"hideOnRecording", ic_hideOnRec);
-    IB(@"disableShadow", ic_disableShadow);
-    IB(@"powerSave", ic_powerSave);
-    IF(@"animAlpha", ic_animAlpha);
-    IF(@"animScale", ic_animScale);
-    IS(@"appBlacklist", ic_blacklist);
-    IS(@"materialPath", ic_materialPath);
-    IB(@"gradEnabled", ic_grad);
-    IF(@"hue1", ic_hue1); IF(@"hue2", ic_hue2); IF(@"alpha", ic_alpha);
-    IB(@"ringEnabled", ic_ring);
-    IB(@"ringPersistent", ic_ringPersistent);
-    IF(@"ringWidth", ic_ringWidth);
-    II(@"ringStyle", ic_ringStyle);
-    IF(@"ringHue", ic_ringHue);
-    IB(@"ringShadow", ic_ringShadow);
-    IF(@"ringShadowWidth", ic_ringShadowWidth);
-    IF(@"ringShadowAlpha", ic_ringShadowAlpha);
-    IF(@"ringShadowOffset", ic_ringShadowOffset);
-    IF(@"ringFlicker", ic_ringFlicker);
-    IB(@"leftEnabled", ic_left); IB(@"rightEnabled", ic_right); IB(@"rotateMask", ic_rotateMask);
-    IF(@"animSpeed", ic_animSpeed);
-    IF(@"leftSize", ic_leftSize); IF(@"rightSize", ic_rightSize);
-    IF(@"leftOffset", ic_leftOffset); IF(@"rightOffset", ic_rightOffset);
-    II(@"quality", ic_quality);
+    IB("enabled", ic_enabled);
+    IB("smallIslandEnabled", ic_smallIsland);
+    IB("hideOnRecording", ic_hideOnRec);
+    IB("disableShadow", ic_disableShadow);
+    IB("powerSave", ic_powerSave);
+    IF("animAlpha", ic_animAlpha);
+    IF("animScale", ic_animScale);
+    IS("appBlacklist", ic_blacklist);
+    IS("materialPath", ic_materialPath);
+    IB("gradEnabled", ic_grad);
+    IF("hue1", ic_hue1); IF("hue2", ic_hue2); IF("alpha", ic_alpha);
+    IB("ringEnabled", ic_ring);
+    IB("ringPersistent", ic_ringPersistent);
+    IF("ringWidth", ic_ringWidth);
+    II("ringStyle", ic_ringStyle);
+    IF("ringHue", ic_ringHue);
+    IB("ringShadow", ic_ringShadow);
+    IF("ringShadowWidth", ic_ringShadowWidth);
+    IF("ringShadowAlpha", ic_ringShadowAlpha);
+    IF("ringShadowOffset", ic_ringShadowOffset);
+    IF("ringFlicker", ic_ringFlicker);
+    IB("leftEnabled", ic_left); IB("rightEnabled", ic_right); IB("rotateMask", ic_rotateMask);
+    IF("animSpeed", ic_animSpeed);
+    IF("leftSize", ic_leftSize); IF("rightSize", ic_rightSize);
+    IF("leftOffset", ic_leftOffset); IF("rightOffset", ic_rightOffset);
+    II("quality", ic_quality);
 #undef IB
 #undef IF
 #undef II
