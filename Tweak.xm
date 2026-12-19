@@ -1,145 +1,138 @@
-// IslandCraft —— 从零原创的灵动岛美化 tweak (MVP v0.1)
-// 仅用于学习 iOS 越狱开发。所有逻辑为原创实现，未使用任何商业插件的代码、素材或授权机制。
-//
-// 技术说明：以下被 hook 的私有类名来自公开的越狱社区知识（SpringBoard 的
-// SystemAperture 视图层级），属于公开接口事实，非任何商业产品的专有代码。
+// IslandCraft v0.3 —— 基于真机 dump 重写的灵动岛美化 tweak
+// 依据 iPhone 14 Pro Max / iOS 16.5 的 island_probe.log：
+//   真实存在的类：SBSystemApertureContainerView(80方法,真正控制者)
+//                _SBSystemApertureMagiciansCurtainView(闲置岛)
+//                _SBSystemApertureContainerViewContentView(仅4方法,空壳)
+// 本版只 hook 真机确认存在的类，全程异常保护，默认开启可见效果以便验证。
+// 原创学习项目，未使用任何商业插件的代码/素材/授权机制。
 
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 
-// ---- SpringBoard 私有视图（公开类名，用运行时动态取，避免编译期依赖私有头文件）----
-@interface SBSystemApertureWindow : UIView
+static NSString *const kPrefsDomain = @"com.islandcraft.tweak";
+static NSString *const kNotifyReload = @"com.islandcraft.tweak/reload";
+static NSString *const kLogPath = @"/var/mobile/Media/islandcraft_v03.log";
+
+// 默认值：默认开启背景色（用明显的红色半透明，确保一眼可见），闲置岛先保持显示
+static BOOL ic_colorEnabled = YES;
+static BOOL ic_hideIdle     = NO;
+static CGFloat ic_red = 1.0, ic_green = 0.15, ic_blue = 0.15, ic_alpha = 0.72;
+
+static void ICLog(NSString *fmt, ...) {
+    @try {
+        va_list args; va_start(args, fmt);
+        NSString *s = [[NSString alloc] initWithFormat:fmt arguments:args]; va_end(args);
+        NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:kLogPath];
+        if (!fh) {
+            [[NSData data] writeToFile:kLogPath atomically:YES];
+            fh = [NSFileHandle fileHandleForWritingAtPath:kLogPath];
+        }
+        [fh seekToEndOfFile];
+        [fh writeData:[[s stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding]];
+        [fh closeFile];
+    } @catch (NSException *e) {}
+}
+
+static void ic_reloadPrefs(void) {
+    NSDictionary *p = [[NSUserDefaults standardUserDefaults] persistentDomainForName:kPrefsDomain];
+    if (!p) return;
+    id v;
+    if ((v = p[@"colorEnabled"])) ic_colorEnabled = [v boolValue];
+    if ((v = p[@"hideWhenIdle"])) ic_hideIdle     = [v boolValue];
+    NSNumber *r = p[@"red"], *g = p[@"green"], *b = p[@"blue"], *a = p[@"alpha"];
+    if (r) ic_red   = r.floatValue;
+    if (g) ic_green = g.floatValue;
+    if (b) ic_blue  = b.floatValue;
+    if (a) ic_alpha = a.floatValue;
+}
+
+// 真机确认存在的类
+@interface SBSystemApertureContainerView : UIView
 @end
-
 @interface _SBSystemApertureMagiciansCurtainView : UIView
 @end
 
-@interface _SBGainMapView : UIView
-@end
-
-@interface _SBSystemApertureContainerViewContentView : UIView
-@end
-
-@interface SBFTouchPassThroughView : UIView
-@end
-
-// ---- 偏好设置（defaults 域）----
-static NSString *const kPrefsDomain = @"com.islandcraft.tweak";
-static NSString *const kNotifyReload = @"com.islandcraft.tweak/reload";
-
-static BOOL  ic_colorEnabled = NO;
-static BOOL  ic_scaleEnabled = NO;
-static BOOL  ic_hideWhenIdle = NO;
-static BOOL  ic_hideOutline   = NO;
-
-static CGFloat ic_red = 0.0, ic_green = 0.0, ic_blue = 0.0, ic_alpha = 1.0;
-static CGFloat ic_scale = 1.0;
-
-static void ic_reloadPrefs(void) {
-    NSDictionary *prefs = [[NSUserDefaults standardUserDefaults]
-        persistentDomainForName:kPrefsDomain];
-    if (!prefs) return;
-
-    ic_colorEnabled = [prefs[@"colorEnabled"] boolValue];
-    ic_scaleEnabled = [prefs[@"scaleEnabled"] boolValue];
-    ic_hideWhenIdle = [prefs[@"hideWhenIdle"] boolValue];
-    ic_hideOutline  = [prefs[@"hideOutline"] boolValue];
-
-    NSNumber *r = prefs[@"red"],   *g = prefs[@"green"], *b = prefs[@"blue"];
-    NSNumber *a = prefs[@"alpha"], *s = prefs[@"scale"];
-    ic_red   = r ? r.floatValue   : 0.0;
-    ic_green = g ? g.floatValue   : 0.0;
-    ic_blue  = b ? b.floatValue   : 0.0;
-    ic_alpha = a ? a.floatValue   : 1.0;
-    ic_scale = s ? s.floatValue   : 1.0;
-}
-
-// ---- 1. 缩放整个灵动岛窗口 ----
-%hook SBSystemApertureWindow
+// ---- 1. 活动岛核心容器：改背景色（真正控制者，80 个方法）----
+%hook SBSystemApertureContainerView
 - (void)layoutSubviews {
     %orig;
-    if (ic_scaleEnabled && ic_scale > 0.0 && ic_scale != 1.0) {
-        self.transform = CGAffineTransformMakeScale(ic_scale, ic_scale);
+    @try {
+        static dispatch_once_t onceToken;
+        dispatch_once(&onceToken, ^{
+            ICLog(@"=== IslandCraft v0.3 %@ ===", [NSDate date]);
+            ICLog(@"[ContainerView] frame=%@", NSStringFromCGRect(self.frame));
+            NSArray *subs = self.subviews ?: @[];
+            ICLog(@"[ContainerView] subviews=%lu", (unsigned long)subs.count);
+            for (int i = 0; i < subs.count; i++) {
+                UIView *v = subs[i];
+                ICLog(@"  sub[%d] %@ frame=%@", i, NSStringFromClass([v class]), NSStringFromCGRect(v.frame));
+            }
+        });
+        if (ic_colorEnabled) {
+            UIColor *c = [UIColor colorWithRed:ic_red green:ic_green blue:ic_blue alpha:ic_alpha];
+            self.backgroundColor = c;
+            NSArray *subs = self.subviews ?: @[];
+            // 背景层(更大一圈)与内容容器都上色，确保可见且不遮挡子视图
+            for (int i = 0; i < subs.count && i < 2; i++) {
+                UIView *v = subs[i];
+                @try { v.backgroundColor = c; } @catch (NSException *e) {}
+            }
+        }
+    } @catch (NSException *e) {
+        ICLog(@"ERR ContainerView: %@", e.reason);
     }
 }
 %end
 
-// ---- 2. 闲置时隐藏"幕布"视图（灵动岛未展开时的黑色底）----
+// ---- 2. 闲置小岛：改背景色 + 可选隐藏 ----
 %hook _SBSystemApertureMagiciansCurtainView
-- (void)didMoveToWindow {
-    %orig;
-    self.hidden = ic_hideWhenIdle;
-}
-%end
-
-// ---- 3. 去掉灵动岛上的增益/光泽图层（可选，配合隐藏效果）----
-%hook _SBGainMapView
-- (void)didMoveToWindow {
-    %orig;
-    if (ic_hideWhenIdle && self.superview) {
-        [self removeFromSuperview];
-    }
-}
-%end
-
-// ---- 4. 自定义灵动岛背景色 + 透明度 ----
-%hook _SBSystemApertureContainerViewContentView
 - (void)layoutSubviews {
     %orig;
-    if (ic_colorEnabled && !self.backgroundColor) {
-        UIColor *custom = [UIColor colorWithRed:ic_red
-                                          green:ic_green
-                                           blue:ic_blue
-                                          alpha:ic_alpha];
-        [self setBackgroundColor:custom];
+    @try {
+        static dispatch_once_t onceToken;
+        dispatch_once(&onceToken, ^{
+            ICLog(@"[CurtainView] frame=%@ subviews=%lu",
+                  NSStringFromCGRect(self.frame), (unsigned long)(self.subviews ?: @[]).count);
+        });
+        if (ic_colorEnabled) {
+            UIColor *c = [UIColor colorWithRed:ic_red green:ic_green blue:ic_blue alpha:ic_alpha];
+            self.backgroundColor = c;
+            for (UIView *v in (self.subviews ?: @[])) {
+                @try { v.backgroundColor = c; } @catch (NSException *e) {}
+            }
+        }
+    } @catch (NSException *e) {
+        ICLog(@"ERR CurtainView: %@", e.reason);
     }
 }
-%end
-
-// ---- 5. 关闭灵动岛彩色描边 / 控制元素透明度 ----
-%hook SBFTouchPassThroughView
-- (void)layoutSubviews {
+- (void)didMoveToWindow {
     %orig;
-    if (self.subviews.count >= 4) {
-        if (ic_hideOutline) {
-            UIView *outline = self.subviews[1];
-            if (outline.alpha == 1.0 && !outline.userInteractionEnabled) {
-                outline.hidden = YES;
-            }
-        }
-        if (ic_colorEnabled && ic_alpha != 1.0) {
-            UIView *content = self.subviews[2];
-            if (content.alpha == 1.0 && !content.userInteractionEnabled) {
-                content.alpha = ic_alpha;
-            }
-        }
-    }
+    @try { self.hidden = ic_hideIdle; } @catch (NSException *e) {}
 }
 %end
 
-// ---- 构造器：载入偏好 + 监听设置变更 ----
+// ---- 构造器 ----
 %ctor {
-    // 首次安装写入一组温和的默认值，确保装上即可看到效果（不依赖设置面板）
-    NSMutableDictionary *defaults = [NSMutableDictionary dictionary];
-    defaults[@"colorEnabled"] = @NO;
-    defaults[@"scaleEnabled"] = @NO;
-    defaults[@"hideWhenIdle"] = @NO;
-    defaults[@"hideOutline"]  = @NO;
-    defaults[@"red"] = @0.0;
-    defaults[@"green"] = @0.0;
-    defaults[@"blue"] = @0.0;
-    defaults[@"alpha"] = @1.0;
-    defaults[@"scale"] = @1.0;
-    NSUserDefaults *ud = [[NSUserDefaults alloc] initWithSuiteName:kPrefsDomain];
-    [ud registerDefaults:defaults];
-    [ud synchronize];
+    @autoreleasepool {
+        // 首次安装写入默认开启的温和值（明显红色半透明，闲置岛保持显示）
+        NSMutableDictionary *d = [NSMutableDictionary dictionary];
+        d[@"colorEnabled"] = @YES;
+        d[@"hideWhenIdle"] = @NO;
+        d[@"red"] = @1.0; d[@"green"] = @0.15; d[@"blue"] = @0.15; d[@"alpha"] = @0.72;
+        NSUserDefaults *ud = [[NSUserDefaults alloc] initWithSuiteName:kPrefsDomain];
+        for (NSString *k in d) {
+            if (![ud objectForKey:k]) [ud setObject:d[k] forKey:k];
+        }
+        [ud synchronize];
 
-    ic_reloadPrefs();
-    CFNotificationCenterAddObserver(
-        CFNotificationCenterGetDarwinNotifyCenter(),
-        NULL,
-        (CFNotificationCallback)ic_reloadPrefs,
-        (__bridge CFStringRef)kNotifyReload,
-        NULL,
-        CFNotificationSuspensionBehaviorDeliverImmediately
-    );
+        ic_reloadPrefs();
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            NULL,
+            (CFNotificationCallback)ic_reloadPrefs,
+            (__bridge CFStringRef)kNotifyReload,
+            NULL,
+            CFNotificationSuspensionBehaviorDeliverImmediately
+        );
+    }
 }
