@@ -1,9 +1,10 @@
-// IslandCraft v0.3 —— 基于真机 dump 重写的灵动岛美化 tweak
-// 依据 iPhone 14 Pro Max / iOS 16.5 的 island_probe.log：
-//   真实存在的类：SBSystemApertureContainerView(80方法,真正控制者)
-//                _SBSystemApertureMagiciansCurtainView(闲置岛)
-//                _SBSystemApertureContainerViewContentView(仅4方法,空壳)
-// 本版只 hook 真机确认存在的类，全程异常保护，默认开启可见效果以便验证。
+// IslandCraft v0.5 —— 基于真机 dump 修正落点
+// 依据 island_probe.log 的视图层级：
+//   活动岛黑底 = _UILumaTrackingBackdropView (在岛外壳 UIView 里)
+//   彩边       = _SBAdaptiveKeyLineBackdropView
+//   闲置岛     = _SBSystemApertureMagiciansCurtainView
+//   v0.3 改的 SBSystemApertureContainerView 是内容层(透明)，被黑底盖住 → 看不见
+// 本版往黑底之上插入自定义色块，确保可见且不影响内容显示。全程异常保护。
 // 原创学习项目，未使用任何商业插件的代码/素材/授权机制。
 
 #import <UIKit/UIKit.h>
@@ -11,9 +12,9 @@
 
 static NSString *const kPrefsDomain = @"com.islandcraft.tweak";
 static NSString *const kNotifyReload = @"com.islandcraft.tweak/reload";
-static NSString *const kLogPath = @"/var/mobile/Media/islandcraft_v03.log";
+static NSString *const kLogPath = @"/var/mobile/Media/islandcraft_v05.log";
+static NSInteger const kOverlayTag = 99001;
 
-// 默认值：默认开启背景色（用明显的红色半透明，确保一眼可见），闲置岛先保持显示
 static BOOL ic_colorEnabled = YES;
 static BOOL ic_hideIdle     = NO;
 static CGFloat ic_red = 1.0, ic_green = 0.15, ic_blue = 0.15, ic_alpha = 0.72;
@@ -30,6 +31,9 @@ static void ICLog(NSString *fmt, ...) {
         [fh seekToEndOfFile];
         [fh writeData:[[s stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding]];
         [fh closeFile];
+        // 同步到剪贴板，方便直接粘贴发我
+        NSString *all = [NSString stringWithContentsOfFile:kLogPath encoding:NSUTF8StringEncoding error:nil];
+        if (all.length) [UIPasteboard generalPasteboard].string = all;
     } @catch (NSException *e) {}
 }
 
@@ -46,63 +50,92 @@ static void ic_reloadPrefs(void) {
     if (a) ic_alpha = a.floatValue;
 }
 
-// 真机确认存在的类
-@interface SBSystemApertureContainerView : UIView
+static UIColor *ICColor(void) {
+    return [UIColor colorWithRed:ic_red green:ic_green blue:ic_blue alpha:ic_alpha];
+}
+
+// 往视图插入/更新色块（tag 标记避免重复）
+static void ICApplyColor(UIView *view, NSInteger idx, NSString *tag) {
+    @try {
+        UIView *ov = [view viewWithTag:kOverlayTag];
+        if (ic_colorEnabled) {
+            if (!ov) {
+                ov = [[UIView alloc] initWithFrame:view.bounds];
+                ov.tag = kOverlayTag;
+                ov.layer.cornerRadius = 18;
+                ov.layer.masksToBounds = YES;
+                ov.userInteractionEnabled = NO;
+                ov.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+                [view insertSubview:ov atIndex:idx];
+                ICLog(@"[%@] INSERT color view bounds=%@", tag, NSStringFromCGRect(view.bounds));
+            }
+            ov.backgroundColor = ICColor();
+            ov.hidden = NO;
+        } else if (ov) {
+            ov.hidden = YES;
+        }
+    } @catch (NSException *e) {
+        ICLog(@"[%@] ERR %@", tag, e.reason);
+    }
+}
+
+// 私有类声明（真机日志确认存在）
+@interface _UILumaTrackingBackdropView : UIView
+@end
+@interface _SBAdaptiveKeyLineBackdropView : UIView
 @end
 @interface _SBSystemApertureMagiciansCurtainView : UIView
 @end
 
-// ---- 1. 活动岛核心容器：改背景色（真正控制者，80 个方法）----
-%hook SBSystemApertureContainerView
+// ---- 1. 活动岛黑底：找到它，往它的父视图(岛外壳)插入色块盖住黑色 ----
+%hook _UILumaTrackingBackdropView
 - (void)layoutSubviews {
     %orig;
     @try {
-        static dispatch_once_t onceToken;
-        dispatch_once(&onceToken, ^{
-            ICLog(@"=== IslandCraft v0.3 %@ ===", [NSDate date]);
-            ICLog(@"[ContainerView] frame=%@", NSStringFromCGRect(self.frame));
-            NSArray *subs = self.subviews ?: @[];
-            ICLog(@"[ContainerView] subviews=%lu", (unsigned long)subs.count);
-            for (int i = 0; i < subs.count; i++) {
-                UIView *v = subs[i];
-                ICLog(@"  sub[%d] %@ frame=%@", i, NSStringFromClass([v class]), NSStringFromCGRect(v.frame));
-            }
+        CGSize sz = self.bounds.size;
+        // 只处理灵动岛尺寸 (活动岛约 182x37)，避免影响别处的 backdrop
+        if (sz.width < 150 || sz.width > 220 || sz.height < 30 || sz.height > 50) return;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            ICLog(@"=== FOUND _UILumaTrackingBackdropView size=%@ ===", NSStringFromCGSize(sz));
+            ICLog(@"[Luma] superview=%@", NSStringFromClass([self.superview class]));
         });
-        if (ic_colorEnabled) {
-            UIColor *c = [UIColor colorWithRed:ic_red green:ic_green blue:ic_blue alpha:ic_alpha];
-            self.backgroundColor = c;
-            NSArray *subs = self.subviews ?: @[];
-            // 背景层(更大一圈)与内容容器都上色，确保可见且不遮挡子视图
-            for (int i = 0; i < subs.count && i < 2; i++) {
-                UIView *v = subs[i];
-                @try { v.backgroundColor = c; } @catch (NSException *e) {}
-            }
+        UIView *shell = self.superview;
+        if (shell) {
+            // 插到 index 1：黑底(index0)之上、彩边与内容之下
+            ICApplyColor(shell, 1, @"Luma");
         }
     } @catch (NSException *e) {
-        ICLog(@"ERR ContainerView: %@", e.reason);
+        ICLog(@"ERR Luma: %@", e.reason);
     }
 }
 %end
 
-// ---- 2. 闲置小岛：改背景色 + 可选隐藏 ----
+// ---- 2. 彩边层：也上色，双保险 ----
+%hook _SBAdaptiveKeyLineBackdropView
+- (void)layoutSubviews {
+    %orig;
+    @try {
+        CGSize sz = self.bounds.size;
+        if (sz.width < 150 || sz.width > 220 || sz.height < 30 || sz.height > 50) return;
+        @try { self.backgroundColor = ICColor(); } @catch (NSException *e) {}
+    } @catch (NSException *e) {}
+}
+%end
+
+// ---- 3. 闲置小岛：插入色块 + 可选隐藏 ----
 %hook _SBSystemApertureMagiciansCurtainView
 - (void)layoutSubviews {
     %orig;
     @try {
-        static dispatch_once_t onceToken;
-        dispatch_once(&onceToken, ^{
-            ICLog(@"[CurtainView] frame=%@ subviews=%lu",
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            ICLog(@"[Curtain] frame=%@ subviews=%lu",
                   NSStringFromCGRect(self.frame), (unsigned long)(self.subviews ?: @[]).count);
         });
-        if (ic_colorEnabled) {
-            UIColor *c = [UIColor colorWithRed:ic_red green:ic_green blue:ic_blue alpha:ic_alpha];
-            self.backgroundColor = c;
-            for (UIView *v in (self.subviews ?: @[])) {
-                @try { v.backgroundColor = c; } @catch (NSException *e) {}
-            }
-        }
+        ICApplyColor(self, 0, @"Curtain");
     } @catch (NSException *e) {
-        ICLog(@"ERR CurtainView: %@", e.reason);
+        ICLog(@"ERR Curtain: %@", e.reason);
     }
 }
 - (void)didMoveToWindow {
@@ -114,7 +147,6 @@ static void ic_reloadPrefs(void) {
 // ---- 构造器 ----
 %ctor {
     @autoreleasepool {
-        // 首次安装写入默认开启的温和值（明显红色半透明，闲置岛保持显示）
         NSMutableDictionary *d = [NSMutableDictionary dictionary];
         d[@"colorEnabled"] = @YES;
         d[@"hideWhenIdle"] = @NO;
