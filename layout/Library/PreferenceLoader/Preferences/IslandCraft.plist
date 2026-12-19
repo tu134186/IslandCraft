@@ -1,0 +1,8 @@
+{
+    "entry": {
+        "cell": "PSLinkCell",
+        "label": "IslandCraft",
+        "isController": false,
+        "detail": "IslandCraftSettings"
+    }
+}
