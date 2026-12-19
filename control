@@ -1,6 +1,6 @@
 Package: com.islandcraft.tweak
 Name: IslandCraft
-Version: 0.0.1
+Version: 0.0.2
 Architecture: iphoneos-arm64
 Description: 从零原创的灵动岛美化 tweak —— 自定义颜色/透明度、缩放、隐藏闲置岛、关闭彩边。学习项目，非任何商业插件的复制或破解。
 Maintainer: IslandCraft
