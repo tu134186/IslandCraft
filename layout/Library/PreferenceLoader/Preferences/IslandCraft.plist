@@ -8,17 +8,17 @@
 		<string>PSLinkCell</string>
 		<key>label</key>
 		<string>IslandCraft</string>
-		<key>isController</key>
-		<true/>
 	</dict>
 	<key>title</key>
 	<string>IslandCraft</string>
-	<key>defaults</key>
-	<string>com.islandcraft.tweak</string>
-	<key>PostNotification</key>
-	<string>com.islandcraft.tweak/reload</string>
 	<key>items</key>
 	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>颜色 / 透明度</string>
+		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
@@ -26,8 +26,12 @@
 			<string>自定义颜色</string>
 			<key>key</key>
 			<string>colorEnabled</string>
+			<key>defaults</key>
+			<string>com.islandcraft.tweak</string>
 			<key>default</key>
-			<false/>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.islandcraft.tweak/reload</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -36,6 +40,8 @@
 			<string>红色</string>
 			<key>key</key>
 			<string>red</string>
+			<key>defaults</key>
+			<string>com.islandcraft.tweak</string>
 			<key>min</key>
 			<real>0.0</real>
 			<key>max</key>
@@ -43,7 +49,9 @@
 			<key>showValue</key>
 			<true/>
 			<key>default</key>
-			<real>0.0</real>
+			<real>1.0</real>
+			<key>PostNotification</key>
+			<string>com.islandcraft.tweak/reload</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -52,6 +60,8 @@
 			<string>绿色</string>
 			<key>key</key>
 			<string>green</string>
+			<key>defaults</key>
+			<string>com.islandcraft.tweak</string>
 			<key>min</key>
 			<real>0.0</real>
 			<key>max</key>
@@ -59,7 +69,9 @@
 			<key>showValue</key>
 			<true/>
 			<key>default</key>
-			<real>0.0</real>
+			<real>0.15</real>
+			<key>PostNotification</key>
+			<string>com.islandcraft.tweak/reload</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -68,6 +80,8 @@
 			<string>蓝色</string>
 			<key>key</key>
 			<string>blue</string>
+			<key>defaults</key>
+			<string>com.islandcraft.tweak</string>
 			<key>min</key>
 			<real>0.0</real>
 			<key>max</key>
@@ -75,7 +89,9 @@
 			<key>showValue</key>
 			<true/>
 			<key>default</key>
-			<real>0.0</real>
+			<real>0.15</real>
+			<key>PostNotification</key>
+			<string>com.islandcraft.tweak/reload</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -84,6 +100,8 @@
 			<string>透明度</string>
 			<key>key</key>
 			<string>alpha</string>
+			<key>defaults</key>
+			<string>com.islandcraft.tweak</string>
 			<key>min</key>
 			<real>0.0</real>
 			<key>max</key>
@@ -91,33 +109,15 @@
 			<key>showValue</key>
 			<true/>
 			<key>default</key>
-			<real>1.0</real>
+			<real>0.72</real>
+			<key>PostNotification</key>
+			<string>com.islandcraft.tweak/reload</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
+			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>自定义缩放</string>
-			<key>key</key>
-			<string>scaleEnabled</string>
-			<key>default</key>
-			<false/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>label</key>
-			<string>缩放比例</string>
-			<key>key</key>
-			<string>scale</string>
-			<key>min</key>
-			<real>0.5</real>
-			<key>max</key>
-			<real>1.5</real>
-			<key>showValue</key>
-			<true/>
-			<key>default</key>
-			<real>1.0</real>
+			<string>其它</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -126,18 +126,12 @@
 			<string>闲置时隐藏灵动岛</string>
 			<key>key</key>
 			<string>hideWhenIdle</string>
+			<key>defaults</key>
+			<string>com.islandcraft.tweak</string>
 			<key>default</key>
 			<false/>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>label</key>
-			<string>隐藏彩色描边</string>
-			<key>key</key>
-			<string>hideOutline</string>
-			<key>default</key>
-			<false/>
+			<key>PostNotification</key>
+			<string>com.islandcraft.tweak/reload</string>
 		</dict>
 	</array>
 </dict>
